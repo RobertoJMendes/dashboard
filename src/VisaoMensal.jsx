@@ -1,86 +1,147 @@
 // src/VisaoMensal.jsx
 import { useState } from 'react';
-import {
-  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Cell, LabelList
-} from 'recharts';
+import { calcularResumoMensal, brl } from './utils/calculosMensais';
+import { GraficoTendencia, GraficoComposicao } from './GraficosMensais';
 
-const CORES = ['#38bdf8', '#34d399', '#fbbf24', '#a78bfa', '#f472b6', '#94a3b8'];
-const brl = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-
-export default function VisaoMensal({ dados, meses }) {
+export default function VisaoMensal({ dados, meses, ano }) {
   const [mesSelecionado, setMesSelecionado] = useState(1);
+  const [categoriaFocada, setCategoriaFocada] = useState(null);
 
-  const mesObj = meses.find(m => m.num === mesSelecionado);
-  const totalMes = dados.filter(d => d.mes === mesSelecionado).reduce((acc, d) => acc + d.valor, 0);
+  const {
+    mesObj, totalMes, variacaoTotalMes, registrosMes,
+    mediaAnualMensal, maiorGasto, categoriaAtiva,
+    mediaCategoriaAtiva, historicoCategoria
+  } = calcularResumoMensal(dados, meses, mesSelecionado, categoriaFocada);
 
-  const registrosMes = dados
-    .filter(d => d.mes === mesSelecionado)
-    .sort((a, b) => b.valor - a.valor)
-    .map(item => {
-      const pct = totalMes > 0 ? ((item.valor / totalMes) * 100).toFixed(1) : '0.0';
-      return { ...item, pct, label: `${brl(item.valor)} (${pct}%)` };
-    });
-
-  const mediaAnualMensal = dados.reduce((acc, d) => acc + d.valor, 0) / 12;
-  const maiorGasto = registrosMes[0] || { categoria: '-', valor: 0 };
+  const renderVariacao = (pct) => {
+    if (pct === null) return <span style={{ color: '#64748b' }}>—</span>;
+    const positivo = pct > 0;
+    return (
+      <span style={{ color: positivo ? '#fbbf24' : '#34d399', fontWeight: 600 }}>
+        {positivo ? '▲ +' : '▼ '}{pct.toFixed(1)}%
+      </span>
+    );
+  };
 
   return (
     <>
-      <div className="barra-mes">
-        <label htmlFor="seletorMes"><strong>Selecione o mês:</strong></label>
-        <select
-          id="seletorMes"
-          value={mesSelecionado}
-          onChange={(e) => setMesSelecionado(Number(e.target.value))}
-        >
-          {meses.map(m => <option key={m.num} value={m.num}>{m.nome}</option>)}
-        </select>
+      <div className="barra-mes" style={{ justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <label htmlFor="seletorMes"><strong>Período ({ano}):</strong></label>
+          <button
+            className="aba"
+            disabled={mesSelecionado === 1}
+            onClick={() => setMesSelecionado(m => Math.max(1, m - 1))}
+            style={{ border: '1px solid var(--border)', opacity: mesSelecionado === 1 ? 0.35 : 1 }}
+          >
+            ◀
+          </button>
+          <select
+            id="seletorMes"
+            value={mesSelecionado}
+            onChange={(e) => setMesSelecionado(Number(e.target.value))}
+          >
+            {meses.map(m => <option key={m.num} value={m.num}>{m.nome}</option>)}
+          </select>
+          <button
+            className="aba"
+            disabled={mesSelecionado === 12}
+            onClick={() => setMesSelecionado(m => Math.min(12, m + 1))}
+            style={{ border: '1px solid var(--border)', opacity: mesSelecionado === 12 ? 0.35 : 1 }}
+          >
+            ▶
+          </button>
+        </div>
+        <span className="subtitulo">Clique em uma categoria para ver a tendência anual</span>
       </div>
 
-      <div className="cards cards-4">
-        <div className="card"><span>Total em {mesObj.nome}</span><strong>{brl(totalMes)}</strong></div>
-        <div className="card"><span>Média Mensal (Ano)</span><strong>{brl(mediaAnualMensal)}</strong></div>
-        <div className="card"><span>Diferença p/ Média</span><strong>{brl(totalMes - mediaAnualMensal)}</strong></div>
-        <div className="card"><span>Maior Categoria</span><strong>{maiorGasto.categoria}</strong></div>
+      <div className="cards" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+        <div className="card">
+          <span>Total em {mesObj.nome}</span>
+          <strong>
+            {brl(totalMes)}{' '}
+            {variacaoTotalMes !== null && (
+              <small style={{ fontSize: '0.78rem', fontWeight: 600, color: variacaoTotalMes > 0 ? '#fbbf24' : '#34d399' }}>
+                ({variacaoTotalMes > 0 ? '+' : ''}{variacaoTotalMes.toFixed(1)}% vs mês ant.)
+              </small>
+            )}
+          </strong>
+        </div>
+        <div className="card">
+          <span>Média Mensal ({ano})</span>
+          <strong>{brl(mediaAnualMensal)}</strong>
+        </div>
+        <div className="card">
+          <span>Maior Peso no Mês</span>
+          <strong>{maiorGasto.categoria} ({maiorGasto.pct}%)</strong>
+        </div>
       </div>
 
-      <div className="grid-inferior">
-        <div className="tabela-wrapper" style={{ marginBottom: 0 }}>
-          <table style={{ tableLayout: 'auto' }}>
-            <thead>
-              <tr><th>CATEGORIA</th><th>VALOR</th><th>% DO MÊS</th></tr>
-            </thead>
-            <tbody>
-              {registrosMes.map(item => (
-                <tr key={item.categoria}>
-                  <td>{item.categoria}</td>
-                  <td>{brl(item.valor)}</td>
-                  <td>{item.pct}%</td>
+      <div className="grid-inferior" style={{ gridTemplateColumns: '1.35fr 1fr' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', minHeight: 0 }}>
+          <div className="tabela-wrapper" style={{ marginBottom: 0 }}>
+            <table style={{ tableLayout: 'auto' }}>
+              <thead>
+                <tr>
+                  <th>CATEGORIA</th>
+                  <th>VALOR</th>
+                  <th style={{ width: '125px' }}>PARTICIPAÇÃO</th>
+                  <th>VS ANT.</th>
+                  <th>MÉDIA ANO</th>
                 </tr>
-              ))}
-              <tr className="linha-total">
-                <td>TOTAL</td>
-                <td>{brl(totalMes)}</td>
-                <td>100%</td>
-              </tr>
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {registrosMes.map(item => {
+                  const ativa = item.categoria === categoriaAtiva;
+                  return (
+                    <tr
+                      key={item.categoria}
+                      onClick={() => setCategoriaFocada(item.categoria)}
+                      style={{ cursor: 'pointer', backgroundColor: ativa ? 'rgba(56, 189, 248, 0.14)' : undefined }}
+                    >
+                      <td style={{ display: 'flex', alignItems: 'center', gap: '8px', borderRight: 'none' }}>
+                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: item.cor }} />
+                        <span style={{ color: ativa ? 'var(--primary)' : '#f1f5f9' }}>{item.categoria}</span>
+                      </td>
+                      <td style={{ fontWeight: 600 }}>{brl(item.valor)}</td>
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <div style={{ flex: 1, height: '6px', background: '#0f172a', borderRadius: '3px', overflow: 'hidden' }}>
+                            <div style={{ width: `${item.pctNum}%`, height: '100%', background: item.cor }} />
+                          </div>
+                          <span style={{ fontSize: '0.72rem', minWidth: '36px' }}>{item.pct}%</span>
+                        </div>
+                      </td>
+                      <td>{renderVariacao(item.varPct)}</td>
+                      <td style={{ color: 'var(--muted)' }}>{brl(item.mediaCat)}</td>
+                    </tr>
+                  );
+                })}
+                <tr className="linha-total">
+                  <td>TOTAL DO MÊS</td>
+                  <td>{brl(totalMes)}</td>
+                  <td style={{ textAlign: 'right' }}>100%</td>
+                  <td>{renderVariacao(variacaoTotalMes)}</td>
+                  <td>{brl(mediaAnualMensal)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <GraficoTendencia
+            historicoCategoria={historicoCategoria}
+            categoriaAtiva={categoriaAtiva}
+            mediaCategoriaAtiva={mediaCategoriaAtiva}
+            onSelecionarMes={setMesSelecionado}
+          />
         </div>
 
-        <div className="painel">
-          <h3>Distribuição — {mesObj.nome}</h3>
-          <ResponsiveContainer width="100%" height={235}>
-            <BarChart data={registrosMes} layout="vertical" margin={{ left: 15, right: 105, top: 4, bottom: 4 }}>
-              <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#334155" />
-              <XAxis type="number" hide />
-              <YAxis type="category" dataKey="categoria" width={100} stroke="#cbd5e1" fontSize={11} />
-              <Bar dataKey="valor" radius={[0, 4, 4, 0]} barSize={20}>
-                {registrosMes.map((_, i) => <Cell key={i} fill={CORES[i % CORES.length]} />)}
-                <LabelList dataKey="label" position="right" fill="#e2e8f0" fontSize={11} />
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+        <GraficoComposicao
+          registrosMes={registrosMes}
+          mesNome={mesObj.nome}
+          categoriaAtiva={categoriaAtiva}
+          onFocarCategoria={setCategoriaFocada}
+        />
       </div>
     </>
   );

@@ -1,4 +1,4 @@
-// src/VisaoGeral.jsx
+// src/VisaoPeriodo.jsx
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid,
   Cell, LabelList
