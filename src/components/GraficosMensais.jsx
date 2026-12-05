@@ -3,7 +3,7 @@ import {
   ResponsiveContainer, PieChart, Pie, Cell, Tooltip,
   AreaChart, Area, XAxis, YAxis, CartesianGrid, ReferenceLine
 } from 'recharts';
-import { brl } from './utils/calculosMensais';
+import { brl } from '../utils/calculosMensais';
 
 export function GraficoTendencia({
   historicoCategoria, categoriaAtiva, mediaCategoriaAtiva, onSelecionarMes

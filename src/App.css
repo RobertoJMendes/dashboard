@@ -33,6 +33,27 @@ h1 { margin: 0; font-size: 1.15rem; color: #f8fafc; display: inline-block; margi
   transition: 0.2s;
 }
 
+/* Botão discreto de exclusão */
+.btn-excluir {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--muted);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-excluir:hover {
+  border-color: rgba(239, 68, 68, 0.5);
+  background: rgba(239, 68, 68, 0.12);
+  color: #f87171;
+}
+
+
 .aba.ativa { background: #334155; color: var(--primary); }
 
 .btn-importar {

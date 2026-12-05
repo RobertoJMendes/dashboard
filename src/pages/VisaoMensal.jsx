@@ -1,7 +1,7 @@
-// src/VisaoMensal.jsx
+// src/pages/VisaoMensal.jsx
 import { useState } from 'react';
-import { calcularResumoMensal, brl } from './utils/calculosMensais';
-import { GraficoTendencia, GraficoComposicao } from './GraficosMensais';
+import { calcularResumoMensal, brl } from '../utils/calculosMensais';
+import { GraficoTendencia, GraficoComposicao } from '../components/GraficosMensais';
 
 export default function VisaoMensal({ dados, meses, ano }) {
   const [mesSelecionado, setMesSelecionado] = useState(1);

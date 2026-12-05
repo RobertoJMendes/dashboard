@@ -65,6 +65,30 @@ app.post('/api/importar', upload.single('arquivo'), async (req, res) => {
   }
 });
 
+// Rota para excluir um ano específico do dados_limpos.json
+app.delete('/api/dados/:ano', (req, res) => {
+  try {
+    const anoRemover = Number(req.params.ano);
+    if (!fs.existsSync(ARQUIVO_JSON)) {
+      return res.json({ dados: [], anoAtivo: null });
+    }
+
+    const atuais = JSON.parse(fs.readFileSync(ARQUIVO_JSON, 'utf-8'));
+    const restantes = atuais.filter(item => item.ano !== anoRemover);
+
+    fs.writeFileSync(ARQUIVO_JSON, JSON.stringify(restantes, null, 2), 'utf-8');
+    console.log(`Ano ${anoRemover} removido com sucesso.`);
+
+    const anosRestantes = [...new Set(restantes.map(d => d.ano))];
+    const novoAnoAtivo = anosRestantes.length > 0 ? Math.max(...anosRestantes) : null;
+
+    res.json({ dados: restantes, anoAtivo: novoAnoAtivo });
+  } catch (err) {
+    res.status(500).json({ erro: err.message });
+  }
+});
+
+
 app.listen(3001, () => {
   console.log('Servidor ativo em http://localhost:3001');
 });
